@@ -31,21 +31,9 @@ const sharedHeader = `
 
       <div class="header-actions">
         <button class="theme-toggle" type="button" aria-label="切換深色模式" title="切換深色模式" aria-pressed="false">☾</button>
-        <div class="mobile-bottom-actions">
-          <div class="notification-wrap">
-            <button class="notification-bell" type="button" aria-label="通知" title="通知" aria-expanded="false">🔔</button>
-            <div class="notification-panel" hidden>
-              <strong>目前通知</strong>
-              <ul>
-                <li>你的商品已有人收藏</li>
-                <li>有新的推薦商品上架</li>
-                <li>購物車內有商品即將售罄</li>
-              </ul>
-            </div>
-          </div>
-          <div class="chat-bubble-wrap">
+        <div class="mobile-bottom-actions">          <div class="chat-bubble-wrap">
             <button class="chat-bubble" type="button" aria-label="聊天" title="聊天" aria-expanded="false">💬</button>
-            <span class="chat-badge">3</span>
+            <span class="chat-badge">0</span>
             <div class="action-panel" hidden>
               <strong>聊天</strong>
               <p>目前沒有新的聊天訊息。</p>
@@ -88,6 +76,9 @@ const sharedFooter = `
 
 document.querySelector('[data-component="header"]').outerHTML = sharedHeader;
 document.querySelector('[data-component="footer"]').outerHTML = sharedFooter;
+
+const chatBadge = document.querySelector('.chat-badge');
+chatBadge.hidden = Number(chatBadge.textContent.trim()) === 0;
 
 const themeToggle = document.querySelector('.theme-toggle');
 
@@ -225,27 +216,26 @@ searchInput.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') hideSearchSuggestions();
 });
 
+document.addEventListener('keydown', (event) => {
+  const isTextEntry = event.target instanceof HTMLElement
+    && (event.target.isContentEditable || event.target.matches('input, textarea, select'));
+  if (event.key !== '/' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTextEntry) return;
+  event.preventDefault();
+  searchInput.focus();
+});
+
 document.addEventListener('click', (event) => {
   if (!searchForm.contains(event.target)) hideSearchSuggestions();
 });
 
-const notificationButton = document.querySelector('.notification-bell');
-const notificationPanel = document.querySelector('.notification-panel');
 const actionButtons = document.querySelectorAll('.chat-bubble, .cart');
-const actionPanels = document.querySelectorAll('.notification-panel, .action-panel');
-const panelButtons = [notificationButton, ...actionButtons];
+const actionPanels = document.querySelectorAll('.action-panel');
+const panelButtons = [...actionButtons];
 
 const closeAllPanels = () => {
   actionPanels.forEach((panel) => panel.hidden = true);
   panelButtons.forEach((button) => button.setAttribute('aria-expanded', 'false'));
 };
-
-notificationButton.addEventListener('click', () => {
-  const isOpen = !notificationPanel.hidden;
-  closeAllPanels();
-  notificationPanel.hidden = isOpen;
-  notificationButton.setAttribute('aria-expanded', String(!isOpen));
-});
 
 actionButtons.forEach((button) => {
   button.addEventListener('click', () => {
@@ -419,7 +409,7 @@ window.addEventListener('storage', (event) => {
 renderCart();
 
 document.addEventListener('click', (event) => {
-  if (!event.target.closest('.notification-wrap, .chat-bubble-wrap, .cart-wrap')) {
+  if (!event.target.closest('.chat-bubble-wrap, .cart-wrap')) {
     closeAllPanels();
   }
 });

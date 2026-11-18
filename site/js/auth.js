@@ -1,4 +1,36 @@
 const signInContainers = [...document.querySelectorAll('.google-sign-in')];
+let isAuthenticated = false;
+let loginToastTimer;
+
+const showLoginRequiredToast = () => {
+  let toast = document.querySelector('.login-required-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.className = 'login-required-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    toast.textContent = '請先登入';
+    document.body.append(toast);
+  }
+
+  toast.hidden = false;
+  window.clearTimeout(loginToastTimer);
+  loginToastTimer = window.setTimeout(() => {
+    toast.hidden = true;
+  }, 2000);
+};
+
+document.addEventListener('click', (event) => {
+  const target = event.target;
+  if (!(target instanceof Element) || isAuthenticated) return;
+
+  const protectedAction = target.closest('.chat-bubble, .cart, .add-to-cart, .contact-seller');
+  if (!protectedAction) return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  showLoginRequiredToast();
+}, true);
 
 const announceAuthMessage = (message) => {
   let status = document.querySelector('.google-auth-status');
@@ -30,6 +62,7 @@ const loadGoogleIdentityServices = () => new Promise((resolve, reject) => {
 });
 
 const renderSignedInUser = (user) => {
+  isAuthenticated = true;
   signInContainers.forEach((container) => {
     container.replaceChildren();
     container.classList.add('is-authenticated');
@@ -94,11 +127,11 @@ const initializeGoogleSignIn = async () => {
   if (!signInContainers.length) return;
 
   try {
-    const configResponse = await fetch('/api/config');
+    const configResponse = await fetch('./api/config');
     if (!configResponse.ok) throw new Error('無法讀取登入設定。');
     const { googleClientId } = await configResponse.json();
 
-    const sessionResponse = await fetch('/api/auth/me');
+    const sessionResponse = await fetch('./api/auth/me');
     if (sessionResponse.ok) {
       const session = await sessionResponse.json();
       if (session.authenticated) {
@@ -117,7 +150,6 @@ const initializeGoogleSignIn = async () => {
       client_id: googleClientId,
       callback: handleGoogleCredential
     });
-
     signInContainers.forEach((container) => {
       window.google.accounts.id.renderButton(container, {
         theme: 'outline',
