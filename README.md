@@ -22,5 +22,4 @@ python -m pip install -r requirements.txt
 python -m uvicorn server:app --reload --host 127.0.0.1 --port 5500
 ```
 
-會員和 session 儲存在本機 `members.sqlite3`，不會提交到 Git。正式部署時設定 `APP_ENV=production` 以啟用 Secure session cookie，並將正式網址加入 Google OAuth 的 Authorized JavaScript origins。
-
+會員和 session 儲存在本機 `members.sqlite3`，不會提交到 Git。正式部署時設定 `APP_ENV=production` 以啟用 Secure session cookie，並將正式網址加入 Google OAuth 的 Authorized JavaScript origins。 

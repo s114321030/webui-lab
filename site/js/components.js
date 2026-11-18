@@ -55,7 +55,9 @@ const sharedHeader = `
             <button class="cart" type="button" aria-label="購物車" title="購物車" aria-expanded="false">🛒</button>
             <div class="action-panel" hidden>
               <strong>購物車</strong>
-              <p>目前購物車是空的。</p>
+              <div class="cart-items"></div>
+              <p class="cart-empty">目前購物車是空的。</p>
+              <div class="cart-total" hidden><span></span><strong></strong></div>
             </div>
           </div>
         </div>
@@ -117,6 +119,13 @@ const recentSearchesKey = 'recentSearches';
 const recentSearches = document.querySelector('#recent-searches');
 const searchForm = document.querySelector('.search-bar');
 const searchInput = searchForm.querySelector('input[name="q"]');
+recentSearches.className = 'search-autocomplete';
+recentSearches.setAttribute('role', 'listbox');
+recentSearches.hidden = true;
+searchInput.setAttribute('autocomplete', 'off');
+searchInput.setAttribute('aria-autocomplete', 'list');
+searchInput.setAttribute('aria-controls', 'recent-searches');
+searchInput.setAttribute('aria-expanded', 'false');
 
 const readRecentSearches = () => {
   try {
@@ -126,14 +135,77 @@ const readRecentSearches = () => {
   }
 };
 
-const renderRecentSearches = () => {
+const hideSearchSuggestions = () => {
+  recentSearches.hidden = true;
+  searchInput.setAttribute('aria-expanded', 'false');
+};
+
+const renderSearchSuggestions = () => {
+  const query = searchInput.value.trim();
   recentSearches.replaceChildren();
-  readRecentSearches().forEach((term) => {
-    const link = document.createElement('a');
-    link.href = `search.html?q=${encodeURIComponent(term)}`;
-    link.textContent = term;
-    recentSearches.appendChild(link);
-  });
+
+  if (!query) {
+    const searches = readRecentSearches();
+    if (!searches.length) {
+      hideSearchSuggestions();
+      return;
+    }
+        
+    const heading = document.createElement('span');
+    heading.className = 'search-autocomplete-heading';
+    heading.textContent = '最近搜尋';
+    recentSearches.append(heading);
+    searches.forEach((term) => {
+      const link = document.createElement('a');
+      link.className = 'search-suggestion';
+      link.href = `search.html?q=${encodeURIComponent(term)}`;
+      link.setAttribute('role', 'option');
+      const icon = document.createElement('span');
+      icon.className = 'search-suggestion-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '↺';
+      const label = document.createElement('span');
+      label.textContent = term;
+      link.append(icon, label);
+      recentSearches.append(link);
+    });
+  } else {
+    const keyword = query.toLocaleLowerCase();
+    const matches = window.PRODUCTS.filter((product) => {
+      const category = window.PRODUCT_CATEGORIES[product.category].name;
+      return `${product.name} ${category}`.toLocaleLowerCase().includes(keyword);
+    }).slice(0, 7);
+
+    if (!matches.length) {
+      const empty = document.createElement('span');
+      empty.className = 'search-autocomplete-empty';
+      empty.textContent = '找不到符合的商品';
+      recentSearches.append(empty);
+    }
+
+    matches.forEach((product) => {
+      const link = document.createElement('a');
+      link.className = 'search-suggestion';
+      link.href = `product.html?id=${product.id}`;
+      link.setAttribute('role', 'option');
+      const icon = document.createElement('span');
+      icon.className = 'search-suggestion-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = product.images[0];
+      const details = document.createElement('span');
+      details.className = 'search-suggestion-details';
+      const name = document.createElement('strong');
+      name.textContent = product.name;
+      const meta = document.createElement('small');
+      meta.textContent = `${window.PRODUCT_CATEGORIES[product.category].name} · $${product.price}`;
+      details.append(name, meta);
+      link.append(icon, details);
+      recentSearches.append(link);
+    });
+  }
+
+  recentSearches.hidden = false;
+  searchInput.setAttribute('aria-expanded', 'true');
 };
 
 searchForm.addEventListener('submit', (event) => {
@@ -147,7 +219,15 @@ searchForm.addEventListener('submit', (event) => {
   localStorage.setItem(recentSearchesKey, JSON.stringify(searches.slice(0, 5)));
 });
 
-renderRecentSearches();
+searchInput.addEventListener('focus', renderSearchSuggestions);
+searchInput.addEventListener('input', renderSearchSuggestions);
+searchInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') hideSearchSuggestions();
+});
+
+document.addEventListener('click', (event) => {
+  if (!searchForm.contains(event.target)) hideSearchSuggestions();
+});
 
 const notificationButton = document.querySelector('.notification-bell');
 const notificationPanel = document.querySelector('.notification-panel');
@@ -174,8 +254,169 @@ actionButtons.forEach((button) => {
     closeAllPanels();
     panel.hidden = isOpen;
     button.setAttribute('aria-expanded', String(!isOpen));
+    if (button.classList.contains('cart')) renderCart();
   });
 });
+
+const cartStorageKey = 'cart';
+const cartItems = document.querySelector('.cart-items');
+const cartEmpty = document.querySelector('.cart-empty');
+const cartTotal = document.querySelector('.cart-total');
+const cartSnackbar = document.createElement('div');
+cartSnackbar.className = 'cart-snackbar';
+cartSnackbar.setAttribute('role', 'status');
+cartSnackbar.setAttribute('aria-live', 'polite');
+cartSnackbar.hidden = true;
+const cartSnackbarIcon = document.createElement('span');
+cartSnackbarIcon.className = 'cart-snackbar-icon';
+cartSnackbarIcon.setAttribute('aria-hidden', 'true');
+const cartSnackbarMessage = document.createElement('span');
+cartSnackbar.append(cartSnackbarIcon, cartSnackbarMessage);
+document.body.append(cartSnackbar);
+
+const readCart = () => {
+  try {
+    const savedCart = JSON.parse(localStorage.getItem(cartStorageKey) || '[]');
+    if (!Array.isArray(savedCart)) return [];
+    return savedCart.filter((item) => Number.isInteger(item.productId)
+      && Number.isInteger(item.quantity)
+      && item.quantity > 0
+      && window.PRODUCTS.some((product) => product.id === item.productId));
+  } catch {
+    return [];
+  }
+};
+
+const renderCart = () => {
+  const cart = readCart();
+  const quantity = cart.reduce((total, item) => total + item.quantity, 0);
+  const amount = cart.reduce((total, item) => {
+    const product = window.PRODUCTS.find((entry) => entry.id === item.productId);
+    return total + product.price * item.quantity;
+  }, 0);
+
+  cartEmpty.hidden = quantity > 0;
+  cartItems.replaceChildren();
+
+  cart.forEach((item) => {
+    const product = window.PRODUCTS.find((entry) => entry.id === item.productId);
+    const row = document.createElement('div');
+    row.className = 'cart-item';
+    const link = document.createElement('a');
+    link.className = 'cart-item-link';
+    link.href = `product.html?id=${product.id}`;
+    link.setAttribute('aria-label', `查看商品：${product.name}`);
+    const image = document.createElement('span');
+    image.className = 'cart-item-image';
+    image.textContent = product.images[0];
+    const details = document.createElement('div');
+    details.className = 'cart-item-details';
+    const name = document.createElement('span');
+    name.className = 'cart-item-name';
+    name.textContent = product.name;
+    const price = document.createElement('small');
+    price.textContent = `$${product.price} / 件`;
+    details.append(name, price);
+    link.append(image, details);
+
+    const actions = document.createElement('div');
+    actions.className = 'cart-item-actions';
+    const quantityControls = document.createElement('div');
+    quantityControls.className = 'cart-quantity';
+    [
+      { delta: -1, label: '−', action: '減少' },
+      { delta: 1, label: '+', action: '增加' }
+    ].forEach(({ delta, label, action }) => {
+      const button = document.createElement('button');
+      button.className = 'cart-quantity-button';
+      button.type = 'button';
+      button.dataset.productId = String(product.id);
+      button.dataset.cartDelta = String(delta);
+      button.setAttribute('aria-label', `${action}${product.name}數量`);
+      button.textContent = label;
+      quantityControls.append(button);
+    });
+    const quantityLabel = document.createElement('span');
+    quantityLabel.className = 'cart-quantity-value';
+    quantityLabel.textContent = String(item.quantity);
+    quantityControls.insertBefore(quantityLabel, quantityControls.lastChild);
+    const subtotal = document.createElement('strong');
+    subtotal.className = 'cart-item-subtotal';
+    subtotal.textContent = `$${product.price * item.quantity}`;
+    actions.append(quantityControls, subtotal);
+    row.append(link, actions);
+    cartItems.append(row);
+  });
+
+  cartTotal.hidden = quantity === 0;
+  cartTotal.querySelector('span').textContent = `共 ${quantity} 件`;
+  cartTotal.querySelector('strong').textContent = `合計 $${amount}`;
+};
+
+let cartFeedbackTimer;
+
+const showCartSnackbar = (text, state) => {
+  cartSnackbar.dataset.state = state;
+  cartSnackbarIcon.textContent = state === 'success' ? '✓' : '!';
+  cartSnackbarMessage.textContent = text;
+  cartSnackbar.hidden = false;
+  cartSnackbar.classList.remove('show');
+  void cartSnackbar.offsetWidth;
+  cartSnackbar.classList.add('show');
+  window.clearTimeout(cartFeedbackTimer);
+  cartFeedbackTimer = window.setTimeout(() => {
+    cartSnackbar.hidden = true;
+  }, 2900);
+};
+
+const changeCartQuantity = (productId, delta) => {
+  const product = window.PRODUCTS.find((entry) => entry.id === Number(productId));
+  if (!product) {
+    showCartSnackbar('加入購物車失敗', 'error');
+    return;
+  }
+
+  const cart = readCart();
+  const existingIndex = cart.findIndex((item) => item.productId === product.id);
+  const existingItem = cart[existingIndex];
+  if (!existingItem && delta < 0) return;
+
+  const nextQuantity = (existingItem?.quantity || 0) + delta;
+  if (nextQuantity <= 0) cart.splice(existingIndex, 1);
+  else if (existingItem) existingItem.quantity = nextQuantity;
+  else cart.push({ productId: product.id, quantity: nextQuantity });
+
+  try {
+    localStorage.setItem(cartStorageKey, JSON.stringify(cart));
+  } catch {
+    showCartSnackbar(delta > 0 ? '加入購物車失敗' : '購物車更新失敗', 'error');
+    return;
+  }
+  renderCart();
+  if (delta > 0) showCartSnackbar('成功加入購物車', 'success');
+};
+
+cartItems.addEventListener('click', (event) => {
+  const button = event.target.closest('.cart-quantity-button');
+  if (!button) return;
+  event.stopPropagation();
+  changeCartQuantity(button.dataset.productId, Number(button.dataset.cartDelta));
+});
+
+window.addToCart = (productId) => {
+  changeCartQuantity(productId, 1);
+};
+
+document.querySelector('.add-to-cart')?.addEventListener('click', () => {
+  const productId = new URLSearchParams(window.location.search).get('id') || '1';
+  window.addToCart(productId);
+});
+
+window.addEventListener('storage', (event) => {
+  if (event.key === cartStorageKey || event.key === null) renderCart();
+});
+
+renderCart();
 
 document.addEventListener('click', (event) => {
   if (!event.target.closest('.notification-wrap, .chat-bubble-wrap, .cart-wrap')) {
@@ -196,5 +437,5 @@ if (backToTop) {
 }
 
 const authScript = document.createElement('script');
-authScript.src = './js/auth.js';
+authScript.src = 'js/auth.js';
 document.body.append(authScript);

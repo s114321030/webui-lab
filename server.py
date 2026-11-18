@@ -185,6 +185,12 @@ def sign_out(
 	response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax")
 	return {"authenticated": False}
 
-# 關鍵：html=True 讓它自動找 index.html
-app.mount("/site", StaticFiles(directory="site", html=True), name="site-prefixed")
-app.mount("/", StaticFiles(directory="site", html=True), name="site")
+# Serve the sibling asset directories at the URLs used by the HTML pages.
+app.mount("/css", StaticFiles(directory="site/css"), name="css")
+app.mount("/js", StaticFiles(directory="site/js"), name="js")
+app.mount("/assets", StaticFiles(directory="site/assets"), name="assets")
+
+# html=True makes the folder's index.html available at the mount root.
+#app.mount("/", StaticFiles(directory="site/html", html=True), name="site-prefixed")
+app.mount("/", StaticFiles(directory="site/html", html=True), name="site")
+#app.mount("/site", (StaticFiles(directory="site")), name="site")

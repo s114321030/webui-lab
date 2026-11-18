@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Demo</title>
-    <script src="./js/theme.js"></script>
-    <link rel="stylesheet" href="./css/style.css" />
-    <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+    <script src="js/theme.js"></script>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   </head>
   <body>
     <div data-component="header"></div>
@@ -45,8 +45,8 @@
       ↑
     </button>
 
-    <script src="./js/products.js"></script>
-    <script src="./js/components.js"></script>
+    <script src="js/products.js"></script>
+    <script src="js/components.js"></script>
     <script>
       document.querySelector('#home-categories').innerHTML = Object.entries(window.PRODUCT_CATEGORIES).map(([id, category]) => `
         <a class="category-card" href="category.html?type=${id}">
