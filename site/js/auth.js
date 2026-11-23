@@ -151,13 +151,12 @@ const initializeGoogleSignIn = async () => {
       callback: handleGoogleCredential
     });
     signInContainers.forEach((container) => {
-      window.google.accounts.id.renderButton(container, {
-        theme: 'outline',
-        size: 'small',
-        text: 'continue_with',
-        shape: 'rectangular',
-        width: 190
-      });
+      const button = document.createElement('button');
+      button.className = 'google-login-button';
+      button.type = 'button';
+      button.textContent = '使用 Google 登入';
+      button.addEventListener('click', () => window.google.accounts.id.prompt());
+      container.replaceChildren(button);
     });
   } catch (error) {
     markSignInUnavailable('Google 登入目前無法使用');
