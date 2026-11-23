@@ -78,7 +78,7 @@ const renderSignedInUser = (user) => {
     signOutButton.addEventListener('click', async () => {
       signOutButton.disabled = true;
       try {
-        const response = await fetch('/api/auth/logout', { method: 'POST' });
+        const response = await fetch('./api/auth/logout', { method: 'POST' });
         if (!response.ok) throw new Error('Sign out failed.');
         window.location.reload();
       } catch {
@@ -99,7 +99,7 @@ const handleGoogleCredential = async ({ credential }) => {
 
   announceAuthMessage('正在登入…');
   try {
-    const response = await fetch('/api/auth/google', {
+    const response = await fetch('./api/auth/google', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ credential })
@@ -151,12 +151,22 @@ const initializeGoogleSignIn = async () => {
       callback: handleGoogleCredential
     });
     signInContainers.forEach((container) => {
-      const button = document.createElement('button');
-      button.className = 'google-login-button';
-      button.type = 'button';
-      button.textContent = '使用 Google 登入';
-      button.addEventListener('click', () => window.google.accounts.id.prompt());
-      container.replaceChildren(button);
+      const buttonSurface = document.createElement('span');
+      buttonSurface.className = 'google-login-button';
+      buttonSurface.textContent = '使用 Google 登入';
+
+      const googleButton = document.createElement('span');
+      googleButton.className = 'google-login-provider';
+      container.replaceChildren(buttonSurface, googleButton);
+
+      window.google.accounts.id.renderButton(googleButton, {
+        theme: 'outline',
+        size: 'medium',
+        text: 'continue_with',
+        shape: 'rectangular',
+        width: 190,
+        locale: 'zh_TW'
+      });
     });
   } catch (error) {
     markSignInUnavailable('Google 登入目前無法使用');

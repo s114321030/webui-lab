@@ -1653,6 +1653,10 @@ img {
 }
 
 .google-login-button {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
     width: 100%;
     height: 32px;
     padding: 0 12px;
@@ -1662,12 +1666,22 @@ img {
     color: var(--text);
     font: inherit;
     font-weight: 600;
+    align-items: center;
+    justify-content: center;
     white-space: nowrap;
-    cursor: pointer;
+    pointer-events: none;
 }
 
-.google-login-button:hover {
-    border-color: var(--primary-light);
+.google-sign-in {
+    position: relative;
+}
+
+.google-login-provider {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    opacity: 0;
 }
 
 .google-sign-in.is-unavailable {
@@ -1702,6 +1716,10 @@ img {
     font: inherit;
     cursor: pointer;
     white-space: nowrap;
+}
+
+.topbar-right .sign-out-button {
+    color: #b5c9ff;
 }
 
 .google-auth-status {
