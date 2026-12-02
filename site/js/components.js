@@ -21,16 +21,10 @@ const sharedHeader = `
         </div>
       </a>
 
-      <nav class="main-nav" aria-label="Main navigation">
-        <a href="index.html">熱門</a>
-        <a href="index.html">手機</a>
-        <a href="index.html">電器</a>
-        <a href="index.html">收藏</a>
-        <a href="index.html">拍賣</a>
-      </nav>
 
       <div class="header-actions">
         <button class="theme-toggle" type="button" aria-label="切換深色模式" title="切換深色模式" aria-pressed="false">☾</button>
+        <button class="sidebar-toggle" type="button" aria-label="開啟功能選單" title="開啟功能選單" aria-controls="mobile-sidebar" aria-expanded="false">☰</button>
         <div class="mobile-bottom-actions">          <div class="chat-bubble-wrap">
             <button class="chat-bubble" type="button" aria-label="聊天" title="聊天" aria-expanded="false">💬</button>
             <span class="chat-badge">0</span>
@@ -66,6 +60,18 @@ const sharedHeader = `
     </div>
   </header>`;
 
+const sharedSidebar = `
+  <div class="mobile-sidebar-overlay" hidden>
+    <button class="mobile-sidebar-scrim" type="button" aria-label="關閉功能選單" tabindex="-1"></button>
+    <aside class="mobile-sidebar" id="mobile-sidebar" role="dialog" aria-modal="true" aria-labelledby="mobile-sidebar-title">
+      <div class="mobile-sidebar-header">
+        <h2 id="mobile-sidebar-title">功能選單</h2>
+        <button class="mobile-sidebar-close" type="button" aria-label="關閉功能選單" title="關閉功能選單">×</button>
+      </div>
+      <button class="mobile-sidebar-item" type="button">上架商品<span aria-hidden="true">＋</span></button>
+    </aside>
+  </div>`;
+
 const sharedFooter = `
   <footer class="footer">
     <div class="container footer-inner">
@@ -75,6 +81,7 @@ const sharedFooter = `
   </footer>`;
 
 document.querySelector('[data-component="header"]').outerHTML = sharedHeader;
+document.querySelector('.header').insertAdjacentHTML('afterend', sharedSidebar);
 document.querySelector('[data-component="footer"]').outerHTML = sharedFooter;
 
 const chatBadge = document.querySelector('.chat-badge');
@@ -104,6 +111,40 @@ themeToggle.addEventListener('click', () => {
   }
 
   updateThemeToggle();
+});
+
+const sidebarToggle = document.querySelector('.sidebar-toggle');
+const sidebarOverlay = document.querySelector('.mobile-sidebar-overlay');
+const sidebarCloseButton = document.querySelector('.mobile-sidebar-close');
+let sidebarCloseTimer;
+
+function openSidebar() {
+  window.clearTimeout(sidebarCloseTimer);
+  sidebarOverlay.hidden = false;
+  sidebarToggle.setAttribute('aria-expanded', 'true');
+  document.body.classList.add('has-open-sidebar');
+  window.requestAnimationFrame(() => sidebarOverlay.classList.add('is-open'));
+  sidebarCloseButton.focus();
+}
+
+function closeSidebar() {
+  if (sidebarOverlay.hidden) return;
+  sidebarOverlay.classList.remove('is-open');
+  sidebarToggle.setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('has-open-sidebar');
+  window.clearTimeout(sidebarCloseTimer);
+  sidebarCloseTimer = window.setTimeout(() => {
+    sidebarOverlay.hidden = true;
+    sidebarToggle.focus();
+  }, 220);
+}
+
+sidebarToggle.addEventListener('click', openSidebar);
+sidebarCloseButton.addEventListener('click', closeSidebar);
+document.querySelector('.mobile-sidebar-scrim').addEventListener('click', closeSidebar);
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeSidebar();
 });
 
 const recentSearchesKey = 'recentSearches';

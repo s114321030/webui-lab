@@ -8,6 +8,7 @@ import sqlite3
 from typing import Generator
 
 from fastapi import Cookie, FastAPI, HTTPException, Response
+from fastapi.responses import FileResponse
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
@@ -185,10 +186,20 @@ def sign_out(
 	response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax")
 	return {"authenticated": False}
 
+
+@app.get("/manifest.json", include_in_schema=False)
+def get_manifest() -> FileResponse:
+	return FileResponse(
+		Path(__file__).with_name("manifest.json"),
+		media_type="application/manifest+json",
+	)
+
+
 # Serve the sibling asset directories at the URLs used by the HTML pages.
 app.mount("/css", StaticFiles(directory="site/css"), name="css")
 app.mount("/js", StaticFiles(directory="site/js"), name="js")
 app.mount("/assets", StaticFiles(directory="site/assets"), name="assets")
+
 
 # html=True makes the folder's index.html available at the mount root.
 #app.mount("/", StaticFiles(directory="site/html", html=True), name="site-prefixed")

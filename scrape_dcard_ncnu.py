@@ -1,92 +1,102 @@
 import argparse
-import sys
 import time
-from typing import Any
+from urllib.parse import urlencode, urljoin
 
-import requests
-
-
-API_URL = "https://www.dcard.tw/service/api/v2/forums/ncnu/posts"
-POST_URL = "https://www.dcard.tw/f/ncnu/p/{post_id}"
-DEFAULT_KEYWORDS = ["賣", "售"]
+from playwright.sync_api import sync_playwright
 
 
-def fetch_json(session: requests.Session, url: str, params: dict[str, Any] | None = None) -> Any:
-    response = session.get(url, params=params, timeout=15)
-    response.raise_for_status()
-    return response.json()
+FORUM_URL = "https://www.dcard.tw/f/ncnu?tab=latest"
+SEARCH_URL = "https://www.dcard.tw/search"
 
 
-def summarize(text: str, max_length: int = 160) -> str:
-    summary = " ".join(text.split())
-    if len(summary) > max_length:
-        return summary[:max_length].rstrip() + "..."
-    return summary
+def collect_posts(page, url: str, keywords: list[str], scrolls: int) -> dict[str, str]:
+    page.goto(url, wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_timeout(2500)
+
+    posts: dict[str, str] = {}
+
+    for _ in range(scrolls + 1):
+        # 擷取目前頁面上指向暨南大學板文章的連結及其文字
+        items = page.locator('a[href*="/f/ncnu/p/"]').evaluate_all(
+            """links => links.map(a => ({
+                href: a.href,
+                text: (a.innerText || a.textContent || "").trim()
+            }))"""
+        )
+
+        for item in items:
+            href = urljoin(url, item["href"])
+            text = " ".join(item["text"].split())
+
+            if not text:
+                continue
+
+            if any(keyword in text for keyword in keywords):
+                posts[href] = text
+
+        # 往下捲動，讓頁面載入更多文章
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        page.wait_for_timeout(1200)
+
+    return posts
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="搜尋 Dcard 暨南大學板最新文章")
-    parser.add_argument("--pages", type=int, default=2, help="要掃描的列表頁數（每頁最多 100 篇，預設 2）")
-    parser.add_argument("--limit", type=int, default=100, help="每頁文章數（1-100，預設 100）")
-    parser.add_argument("--delay", type=float, default=0.5, help="每次 API 請求間隔秒數（預設 0.5）")
+def main() -> None:
+    parser = argparse.ArgumentParser(description="搜尋 Dcard 暨南大學板文章")
     parser.add_argument(
         "--keywords",
         nargs="+",
-        default=DEFAULT_KEYWORDS,
-        help="標題需包含的任一關鍵字（預設：賣 售）",
+        default=["賣", "售"],
+        help="要搜尋的關鍵字，預設為：賣 售",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["latest", "search"],
+        default="search",
+        help="latest：掃描最新文章；search：使用 Dcard 搜尋頁",
+    )
+    parser.add_argument(
+        "--scrolls",
+        type=int,
+        default=5,
+        help="頁面向下捲動次數，越大通常能載入越多文章",
     )
     args = parser.parse_args()
-    if args.pages < 1 or not 1 <= args.limit <= 100 or args.delay < 0:
-        parser.error("--pages 必須至少為 1、--limit 必須介於 1 到 100，且 --delay 不可小於 0")
 
-    session = requests.Session()
-    session.headers.update({"User-Agent": "Mozilla/5.0 (compatible; NCNUPostSearch/1.0)"})
-    matches: list[tuple[str, str, int]] = []
-    before: int | None = None
-    request_count = 0
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page(locale="zh-TW")
 
-    try:
-        for _ in range(args.pages):
-            params: dict[str, Any] = {"limit": args.limit}
-            if before is not None:
-                params["before"] = before
-            if request_count:
-                time.sleep(args.delay)
-            posts = fetch_json(session, API_URL, params)
-            request_count += 1
-            if not isinstance(posts, list) or not posts:
-                break
+        results: dict[str, str] = {}
 
-            for post in posts:
-                post_id = post.get("id")
-                if post_id is None:
-                    continue
-                if request_count:
-                    time.sleep(args.delay)
-                detail = fetch_json(session, f"{API_URL}/{post_id}")
-                request_count += 1
-                title = str(detail.get("title") or post.get("title") or "（無標題）")
-                content = str(detail.get("content") or post.get("excerpt") or "")
-                if any(keyword in title for keyword in args.keywords):
-                    matches.append((title, content, post_id))
+        if args.mode == "latest":
+            results.update(
+                collect_posts(page, FORUM_URL, args.keywords, args.scrolls)
+            )
+        else:
+            # 搜尋頁一次查一個關鍵字
+            for keyword in args.keywords:
+                query = urlencode({
+                    "tab": "latest",
+                    "query": keyword,
+                    "forum": "ncnu",
+                })
+                url = f"{SEARCH_URL}?{query}"
+                results.update(
+                    collect_posts(page, url, [keyword], args.scrolls)
+                )
 
-            before = min(post["id"] for post in posts if isinstance(post.get("id"), int))
+        browser.close()
 
-    except (requests.RequestException, ValueError, TypeError) as error:
-        print(f"讀取 Dcard API 失敗：{error}", file=sys.stderr)
-        return 1
+    if not results:
+        print("沒有找到符合條件的文章，或頁面尚未載入文章。")
+        return
 
-    if not matches:
-        print("沒有找到符合關鍵字的文章。")
-        return 0
-
-    for title, content, post_id in matches:
-        print(f"標題：{title}")
-        print(f"摘要：{summarize(content) or '（無內文）'}")
-        print(f"連結：{POST_URL.format(post_id=post_id)}")
+    for url, text in results.items():
+        print(f"內容：{text}")
+        print(f"連結：{url}")
         print()
-    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
