@@ -48,7 +48,7 @@ const sharedHeader = `
 
     <div class="container header-search-row">
       <div class="search-box">
-        <form class="search-bar" action="search.html" method="get">
+        <form class="search-bar" action="index.html" method="get">
           <input name="q" type="search" placeholder="搜尋商品、拍賣品、品牌" />
           <button class="search-btn">搜尋</button>
         </form>
@@ -190,7 +190,7 @@ const renderSearchSuggestions = () => {
     searches.forEach((term) => {
       const link = document.createElement('a');
       link.className = 'search-suggestion';
-      link.href = `search.html?q=${encodeURIComponent(term)}`;
+      link.href = `index.html?page=search&q=${encodeURIComponent(term)}`;
       link.setAttribute('role', 'option');
       const icon = document.createElement('span');
       icon.className = 'search-suggestion-icon';
@@ -218,7 +218,7 @@ const renderSearchSuggestions = () => {
     matches.forEach((product) => {
       const link = document.createElement('a');
       link.className = 'search-suggestion';
-      link.href = `product.html?id=${product.id}`;
+      link.href = `index.html?page=product&id=${product.id}`;
       link.setAttribute('role', 'option');
       const icon = document.createElement('span');
       icon.className = 'search-suggestion-icon';
@@ -335,7 +335,7 @@ const renderCart = () => {
     row.className = 'cart-item';
     const link = document.createElement('a');
     link.className = 'cart-item-link';
-    link.href = `product.html?id=${product.id}`;
+    link.href = `index.html?page=product&id=${product.id}`;
     link.setAttribute('aria-label', `查看商品：${product.name}`);
     const image = document.createElement('span');
     image.className = 'cart-item-image';
@@ -438,7 +438,9 @@ window.addToCart = (productId) => {
   changeCartQuantity(productId, 1);
 };
 
-document.querySelector('.add-to-cart')?.addEventListener('click', () => {
+document.addEventListener('click', (event) => {
+  const addToCartButton = event.target.closest('.add-to-cart');
+  if (!addToCartButton) return;
   const productId = new URLSearchParams(window.location.search).get('id') || '1';
   window.addToCart(productId);
 });

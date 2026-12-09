@@ -1,15 +1,18 @@
-const CACHE_NAME = 'webui-pwa-v2';
+const CACHE_NAME = 'webui-pwa-v3';
 const APP_BASE_URL = new URL('./', self.location.href);
 const APP_API_PATH = new URL('api/', APP_BASE_URL).pathname;
 const PRECACHE_URLS = [
   '',
+  'index.html',
   'product.html',
   'category.html',
   'search.html',
   'manifest.json',
   'css/style.css',
   'js/auth.js',
+  'js/app.js',
   'js/components.js',
+  'js/legacy-redirect.js',
   'js/products.js',
   'js/pwa.js',
   'js/theme.js',

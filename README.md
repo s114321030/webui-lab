@@ -6,9 +6,12 @@ Web Programming課程實作專案。
 114321030 
 
 ## 本機執行
+
+前端以原生 JavaScript SPA 實作，透過 `index.html?page=...` 在首頁、分類、搜尋與商品詳情間切換；FastAPI 同時提供登入 API 與靜態檔案。
+
 ```bash
-npm install
-npm run dev
+python -m pip install -r requirements.txt
+python -m uvicorn server:app --reload --host 127.0.0.1 --port 5500
 ```
 
 ## Google 登入本機設定

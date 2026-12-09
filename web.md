@@ -3867,25 +3867,32 @@ Optional
 
 ## 11. 最小部署前Checklist
 
-[ ] Frontend使用HTTPS
-[ ] API使用HTTPS
+[ ] Frontend使用HTTPS  
+[ ] API使用HTTPS  
 [ ] 沒有Mixed Content
 
 [ ] Secret使用Environment Variables
+
 [ ] .env沒有push到GitHub
+
 [ ] Frontend沒有Private Secret
 
 [ ] Production CORS設定正確
+
 [ ] 沒有不必要的 *
 
 [ ] API有Authentication
+
 [ ] 敏感操作有Authorization
 
 [ ] 沒有公開測試帳號密碼
+
 [ ] 沒有真實個資
+
 [ ] 沒有Debug資訊
 
 [ ] Console沒有重大Error
+
 [ ] Network Request正常
 
 [ ] 公開URL可以正常操作
