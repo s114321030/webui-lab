@@ -2,9 +2,6 @@ const sharedHeader = `
   <div class="topbar">
     <div class="container topbar-inner">
       <div class="topbar-left">
-        <a href="index.html">Seller Centre</a>
-        <a href="index.html">Download</a>
-        <a href="index.html">Follow us</a>
       </div>
       <div class="topbar-right">
         <div class="google-sign-in" aria-label="Continue with Google"></div>
@@ -23,6 +20,7 @@ const sharedHeader = `
 
 
       <div class="header-actions">
+        <a class="desktop-seller-link" href="index.html?page=seller">上架商品</a>
         <button class="theme-toggle" type="button" aria-label="切換深色模式" title="切換深色模式" aria-pressed="false">☾</button>
         <button class="sidebar-toggle" type="button" aria-label="開啟功能選單" title="開啟功能選單" aria-controls="mobile-sidebar" aria-expanded="false">☰</button>
         <div class="mobile-bottom-actions">          <div class="chat-bubble-wrap">
@@ -142,6 +140,10 @@ function closeSidebar() {
 sidebarToggle.addEventListener('click', openSidebar);
 sidebarCloseButton.addEventListener('click', closeSidebar);
 document.querySelector('.mobile-sidebar-scrim').addEventListener('click', closeSidebar);
+document.querySelector('.mobile-sidebar-item').addEventListener('click', () => {
+  closeSidebar();
+  window.navigateTo('index.html?page=seller');
+});
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closeSidebar();
@@ -205,7 +207,7 @@ const renderSearchSuggestions = () => {
     const keyword = query.toLocaleLowerCase();
     const matches = window.PRODUCTS.filter((product) => {
       const category = window.PRODUCT_CATEGORIES[product.category].name;
-      return `${product.name} ${category}`.toLocaleLowerCase().includes(keyword);
+      return `${product.name} ${category} ${product.description || ''}`.toLocaleLowerCase().includes(keyword);
     }).slice(0, 7);
 
     if (!matches.length) {
@@ -289,7 +291,29 @@ actionButtons.forEach((button) => {
   });
 });
 
-const cartStorageKey = 'cart';
+let cartAccountId = null;
+const getCartStorageKey = () => cartAccountId == null
+  ? 'cart:guest'
+  : `cart:${cartAccountId}`;
+const setCartAccount = (user) => {
+  const nextAccountId = user?.id == null ? null : String(user.id);
+  if (cartAccountId === nextAccountId) return;
+  cartAccountId = nextAccountId;
+
+  if (nextAccountId) {
+    try {
+      const legacyCart = localStorage.getItem('cart');
+      if (legacyCart !== null && localStorage.getItem(getCartStorageKey()) === null) {
+        localStorage.setItem(getCartStorageKey(), legacyCart);
+      }
+      localStorage.removeItem('cart');
+    } catch {
+      // Account switching still works for the current page when storage is unavailable.
+    }
+  }
+
+  renderCart();
+};
 const cartItems = document.querySelector('.cart-items');
 const cartEmpty = document.querySelector('.cart-empty');
 const cartTotal = document.querySelector('.cart-total');
@@ -307,7 +331,7 @@ document.body.append(cartSnackbar);
 
 const readCart = () => {
   try {
-    const savedCart = JSON.parse(localStorage.getItem(cartStorageKey) || '[]');
+    const savedCart = JSON.parse(localStorage.getItem(getCartStorageKey()) || '[]');
     if (!Array.isArray(savedCart)) return [];
     return savedCart.filter((item) => Number.isInteger(item.productId)
       && Number.isInteger(item.quantity)
@@ -339,7 +363,14 @@ const renderCart = () => {
     link.setAttribute('aria-label', `查看商品：${product.name}`);
     const image = document.createElement('span');
     image.className = 'cart-item-image';
-    image.textContent = product.images[0];
+    if (product.images[0].startsWith('./api/products/') || product.images[0].startsWith('/api/products/')) {
+      const productImage = document.createElement('img');
+      productImage.src = product.images[0];
+      productImage.alt = '';
+      image.append(productImage);
+    } else {
+      image.textContent = product.images[0];
+    }
     const details = document.createElement('div');
     details.className = 'cart-item-details';
     const name = document.createElement('span');
@@ -418,7 +449,7 @@ const changeCartQuantity = (productId, delta) => {
   else cart.push({ productId: product.id, quantity: nextQuantity });
 
   try {
-    localStorage.setItem(cartStorageKey, JSON.stringify(cart));
+    localStorage.setItem(getCartStorageKey(), JSON.stringify(cart));
   } catch {
     showCartSnackbar(delta > 0 ? '加入購物車失敗' : '購物車更新失敗', 'error');
     return;
@@ -446,10 +477,16 @@ document.addEventListener('click', (event) => {
 });
 
 window.addEventListener('storage', (event) => {
-  if (event.key === cartStorageKey || event.key === null) renderCart();
+  if (event.key === getCartStorageKey()
+    || event.key?.startsWith('cart:')
+    || event.key === null) renderCart();
 });
 
 renderCart();
+
+window.addEventListener('auth:changed', (event) => {
+  setCartAccount(event.detail?.user);
+});
 
 document.addEventListener('click', (event) => {
   if (!event.target.closest('.chat-bubble-wrap, .cart-wrap')) {

@@ -24,7 +24,9 @@ document.addEventListener('click', (event) => {
   const target = event.target;
   if (!(target instanceof Element) || isAuthenticated) return;
 
-  const protectedAction = target.closest('.chat-bubble, .cart, .add-to-cart, .contact-seller');
+  const protectedAction = target.closest(
+    '.chat-bubble, .cart, .add-to-cart, .contact-seller, .mobile-sidebar-item, .desktop-seller-link, .seller-add-button, .seller-edit-button, .seller-delete-button'
+  );
   if (!protectedAction) return;
 
   event.preventDefault();
@@ -89,6 +91,7 @@ const renderSignedInUser = (user) => {
 
     container.append(name, signOutButton);
   });
+  window.dispatchEvent(new CustomEvent('auth:changed', { detail: { user } }));
 };
 
 const handleGoogleCredential = async ({ credential }) => {

@@ -10,6 +10,7 @@ build/
 .env.local
 .env.*.local
 members.sqlite3*
+product_images/
 
 # 編輯器與系統
 .vscode/

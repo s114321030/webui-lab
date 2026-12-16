@@ -24,15 +24,15 @@ $env:GOOGLE_CLIENT_ID = "your-client-id.apps.googleusercontent.com"
 python -m pip install -r requirements.txt
 python -m uvicorn server:app --reload --host 127.0.0.1 --port 5500
 ```
-會員和 session 儲存在本機 `members.sqlite3`，不會提交到 Git。正式部署時設定 `APP_ENV=production` 以啟用 Secure session cookie，並將正式網址加入 Google OAuth 的 Authorized JavaScript origins。
+會員和 session 儲存在本機 `members.sqlite3`，不會提交到 Git。商品目錄、分類、搜尋、詳情與管理頁都讀取此 SQLite 資料庫；每個商品最多可上傳 10 張圖片，原圖和縮圖儲存在本機 `product_images/`，不提交到 Git。新增、編輯與刪除 API 會依登入帳號隔離，既有 15 件示範商品會在 `s114321030@mail1.ncnu.edu.tw` 首次登入時歸到該帳號。正式部署時設定 `APP_ENV=production` 以啟用 Secure session cookie，並將正式網址加入 Google OAuth 的 Authorized JavaScript origins。
 
 正式環境若使用 PowerShell，請在同一個視窗設定環境變數後啟動服務。以下指令假設 HTTPS 由同機反向代理（例如 Caddy）處理；本機 HTTP 測試請勿設定 `APP_ENV=production`。
 
 ```powershell
 $env:APP_ENV = "production"
 $env:GOOGLE_CLIENT_ID = "your-client-id.apps.googleusercontent.com"
-python -m uvicorn server:app --host 127.0.0.1 --port 5500 --proxy-headers --forwarded-allow-ips=127.0.0.1
-```
+uvicorn server:app --reload --host 0.0.0.0 --port 7777
+``` 
 
 ## PWA 本機測試
 
