@@ -333,10 +333,13 @@ const readCart = () => {
   try {
     const savedCart = JSON.parse(localStorage.getItem(getCartStorageKey()) || '[]');
     if (!Array.isArray(savedCart)) return [];
-    return savedCart.filter((item) => Number.isInteger(item.productId)
-      && Number.isInteger(item.quantity)
-      && item.quantity > 0
-      && window.PRODUCTS.some((product) => product.id === item.productId));
+    return savedCart.flatMap((item) => {
+      if (!Number.isInteger(item.productId) || !Number.isInteger(item.quantity) || item.quantity <= 0) return [];
+      const product = window.PRODUCTS.find((entry) => entry.id === item.productId);
+      if (!product) return [];
+      const stock = Number.isSafeInteger(product.quantity) && product.quantity > 0 ? product.quantity : 1;
+      return [{ productId: item.productId, quantity: Math.min(item.quantity, stock) }];
+    });
   } catch {
     return [];
   }
@@ -395,6 +398,9 @@ const renderCart = () => {
       button.dataset.productId = String(product.id);
       button.dataset.cartDelta = String(delta);
       button.setAttribute('aria-label', `${action}${product.name}數量`);
+      if (delta > 0 && item.quantity >= (Number.isSafeInteger(product.quantity) ? product.quantity : 1)) {
+        button.disabled = true;
+      }
       button.textContent = label;
       quantityControls.append(button);
     });
@@ -444,6 +450,11 @@ const changeCartQuantity = (productId, delta) => {
   if (!existingItem && delta < 0) return;
 
   const nextQuantity = (existingItem?.quantity || 0) + delta;
+  const stock = Number.isSafeInteger(product.quantity) && product.quantity > 0 ? product.quantity : 1;
+  if (delta > 0 && nextQuantity > stock) {
+    showCartSnackbar(`此商品最多只能加入 ${stock} 件`, 'error');
+    return;
+  }
   if (nextQuantity <= 0) cart.splice(existingIndex, 1);
   else if (existingItem) existingItem.quantity = nextQuantity;
   else cart.push({ productId: product.id, quantity: nextQuantity });

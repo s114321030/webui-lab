@@ -62,6 +62,7 @@ class ProductImageInput(BaseModel):
 class ProductInput(BaseModel):
 	name: str = Field(min_length=1, max_length=80)
 	price: int = Field(gt=0, le=99999999)
+	quantity: int = Field(gt=0, le=999999)
 	description: str | None = Field(default=None, max_length=2000)
 	category: str = Field(min_length=1, max_length=40)
 	image: str = Field(default="📦", min_length=1, max_length=MAX_PRODUCT_IMAGE_LENGTH)
@@ -115,6 +116,7 @@ def initialize_database() -> None:
 				seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 				name TEXT NOT NULL,
 				price INTEGER NOT NULL CHECK (price > 0),
+				quantity INTEGER NOT NULL CHECK (quantity > 0),
 				description TEXT NOT NULL DEFAULT '',
 				category TEXT NOT NULL,
 				image TEXT NOT NULL,
@@ -146,6 +148,8 @@ def initialize_database() -> None:
 			connection.execute("ALTER TABLE products ADD COLUMN original_image_path TEXT")
 		if "thumbnail_image_path" not in product_columns:
 			connection.execute("ALTER TABLE products ADD COLUMN thumbnail_image_path TEXT")
+		if "quantity" not in product_columns:
+			connection.execute("ALTER TABLE products ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1")
 
 
 def seed_default_products(connection: sqlite3.Connection, user_id: int, email: str) -> None:
@@ -184,10 +188,10 @@ def seed_default_products(connection: sqlite3.Connection, user_id: int, email: s
 		connection.execute(
 			"""
 			INSERT INTO products
-				(seller_id, name, price, description, category, image, created_at, updated_at)
-			VALUES (?, ?, ?, '', ?, ?, ?, ?)
+				(seller_id, name, price, quantity, description, category, image, created_at, updated_at)
+			VALUES (?, ?, ?, ?, '', ?, ?, ?, ?)
 			""",
-			(user_id, name, price, category, image, timestamp, timestamp),
+			(user_id, name, price, 10, category, image, timestamp, timestamp),
 		)
 
 
@@ -379,6 +383,7 @@ def product_response(
 		"name": row["name"],
 		"sellerName": row["seller_name"],
 		"price": row["price"],
+		"quantity": row["quantity"],
 		"description": row["description"],
 		"category": row["category"],
 		"image": legacy_image,
@@ -484,7 +489,7 @@ def list_products(response: Response) -> dict[str, object]:
 	with database_connection() as connection:
 		rows = connection.execute(
 			"""
-			SELECT id, name, price, description, category, image,
+			SELECT id, name, price, quantity, description, category, image,
 				original_image_path, thumbnail_image_path, updated_at,
 				(SELECT name FROM users WHERE users.id = products.seller_id) AS seller_name
 			FROM products
@@ -506,7 +511,7 @@ def list_my_products(
 		seed_default_products(connection, user["id"], str(user["email"]))
 		rows = connection.execute(
 			"""
-			SELECT id, name, price, description, category, image,
+			SELECT id, name, price, quantity, description, category, image,
 				original_image_path, thumbnail_image_path, updated_at,
 				(SELECT name FROM users WHERE users.id = products.seller_id) AS seller_name
 			FROM products
@@ -528,7 +533,7 @@ def get_product(
 	with database_connection() as connection:
 		row = connection.execute(
 			"""
-			SELECT id, name, price, description, category, image,
+			SELECT id, name, price, quantity, description, category, image,
 				original_image_path, thumbnail_image_path, updated_at,
 				(SELECT name FROM users WHERE users.id = products.seller_id) AS seller_name
 			FROM products WHERE id = ?
@@ -619,14 +624,15 @@ def create_product(
 			cursor = connection.execute(
 				"""
 				INSERT INTO products
-					(seller_id, name, price, description, category, image,
+					(seller_id, name, price, quantity, description, category, image,
 					 original_image_path, thumbnail_image_path, created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				(
 					user["id"],
 					name,
 					body.price,
+					body.quantity,
 					description,
 					body.category,
 					image,
@@ -649,7 +655,7 @@ def create_product(
 			)
 			row = connection.execute(
 				"""
-				SELECT id, name, price, description, category, image,
+				SELECT id, name, price, quantity, description, category, image,
 					original_image_path, thumbnail_image_path, updated_at,
 					(SELECT name FROM users WHERE users.id = products.seller_id) AS seller_name
 				FROM products WHERE id = ?
@@ -708,7 +714,7 @@ def update_product(
 			connection.execute(
 				"""
 				UPDATE products
-				SET name = ?, price = ?, description = ?, category = ?, image = ?,
+				SET name = ?, price = ?, quantity = ?, description = ?, category = ?, image = ?,
 					original_image_path = CASE WHEN ? THEN NULL ELSE original_image_path END,
 					thumbnail_image_path = CASE WHEN ? THEN NULL ELSE thumbnail_image_path END,
 					updated_at = ?
@@ -717,6 +723,7 @@ def update_product(
 				(
 					name,
 					body.price,
+					body.quantity,
 					description,
 					body.category,
 					image,
@@ -740,7 +747,7 @@ def update_product(
 			)
 			updated_row = connection.execute(
 				"""
-				SELECT id, name, price, description, category, image,
+				SELECT id, name, price, quantity, description, category, image,
 					original_image_path, thumbnail_image_path, updated_at,
 					(SELECT name FROM users WHERE users.id = products.seller_id) AS seller_name
 				FROM products WHERE id = ?

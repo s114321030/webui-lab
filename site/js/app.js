@@ -518,6 +518,10 @@ const renderSeller = () => {
           <input name="price" type="number" min="1" step="1" required />
         </label>
         <label>
+          商品數量
+          <input name="quantity" type="number" min="1" step="1" required />
+        </label>
+        <label>
           商品說明（選填）
           <textarea name="description" rows="4" maxlength="2000"></textarea>
         </label>
@@ -596,7 +600,7 @@ const renderSeller = () => {
       const name = document.createElement('h2');
       name.textContent = product.name;
       const meta = document.createElement('p');
-      meta.textContent = `${window.PRODUCT_CATEGORIES[product.category].name} · $${product.price}`;
+      meta.textContent = `${window.PRODUCT_CATEGORIES[product.category].name} · $${product.price} · 數量 ${product.quantity ?? 1}`;
       const updated = document.createElement('small');
       updated.textContent = `最後更新：${formatUpdatedAt(product.updatedAt)}`;
       details.append(name, meta, updated);
@@ -644,6 +648,7 @@ const renderSeller = () => {
     form.elements.name.value = product ? product.name : '';
     categorySelect.value = product ? product.category : Object.keys(window.PRODUCT_CATEGORIES)[0];
     form.elements.price.value = product ? String(product.price) : '';
+    form.elements.quantity.value = product ? String(product.quantity) : '';
     form.elements.description.value = product ? product.description : '';
     const existingImages = product?.productImages?.map((item) => item.originalImage || item.thumbnailImage)
       .filter(Boolean) || (product && isProductImageUrl(product.originalImage) ? [product.originalImage] : []);
@@ -775,10 +780,13 @@ const renderSeller = () => {
     const name = String(formData.get('name')).trim();
     const category = String(formData.get('category'));
     const price = Number(formData.get('price'));
+    const quantity = Number(formData.get('quantity'));
 
     if (isProcessingImages) return;
-    if (!name || !window.PRODUCT_CATEGORIES[category] || !Number.isSafeInteger(price) || price < 1) {
-      formError.textContent = '請填寫有效的商品名稱、分類與價格。';
+    if (!name || !window.PRODUCT_CATEGORIES[category]
+      || !Number.isSafeInteger(price) || price < 1
+      || !Number.isSafeInteger(quantity) || quantity < 1) {
+      formError.textContent = '請填寫有效的商品名稱、分類、價格與數量。';
       return;
     }
 
@@ -786,6 +794,7 @@ const renderSeller = () => {
     const product = {
       name,
       price,
+      quantity,
       description: String(formData.get('description')).trim(),
       category,
       image: existing ? existing.image : window.PRODUCT_CATEGORIES[category].icon,
