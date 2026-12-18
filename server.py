@@ -25,7 +25,7 @@ DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(Path(__file__).with_name("me
 PRODUCT_IMAGE_DIRECTORY = Path(
 	os.getenv("PRODUCT_IMAGE_DIRECTORY", str(Path(__file__).with_name("product_images")))
 )
-SESSION_COOKIE = "webui_session"
+SESSION_COOKIE = "student_114321030_webui_session"
 SESSION_LIFETIME = timedelta(days=7)
 COOKIE_SECURE = os.getenv("APP_ENV") == "production"
 PRODUCT_CATEGORIES = {
