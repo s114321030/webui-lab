@@ -28,7 +28,6 @@ PRODUCT_IMAGE_DIRECTORY = Path(
 SESSION_COOKIE = "webui_session"
 SESSION_LIFETIME = timedelta(days=7)
 COOKIE_SECURE = os.getenv("APP_ENV") == "production"
-SEEDED_PRODUCTS_OWNER_EMAIL = "s114321030@mail1.ncnu.edu.tw"
 PRODUCT_CATEGORIES = {
 	"textbooks",
 	"dorm-appliances",
@@ -135,10 +134,6 @@ def initialize_database() -> None:
 				UNIQUE (product_id, position)
 			);
 
-			CREATE TABLE IF NOT EXISTS product_seed_assignments (
-				user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-				seeded_at TEXT NOT NULL
-			);
 			"""
 		)
 		product_columns = {
@@ -150,51 +145,6 @@ def initialize_database() -> None:
 			connection.execute("ALTER TABLE products ADD COLUMN thumbnail_image_path TEXT")
 		if "quantity" not in product_columns:
 			connection.execute("ALTER TABLE products ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1")
-
-
-def seed_default_products(connection: sqlite3.Connection, user_id: int, email: str) -> None:
-	if email.strip().lower() != SEEDED_PRODUCTS_OWNER_EMAIL:
-		return
-
-	seed_marker = connection.execute(
-		"""
-		INSERT OR IGNORE INTO product_seed_assignments (user_id, seeded_at)
-		VALUES (?, ?)
-		""",
-		(user_id, datetime.now(timezone.utc).isoformat()),
-	)
-	if seed_marker.rowcount == 0:
-		return
-
-	products = [
-		("Casual running shoes", 39, "sports", "👟", "2026-09-18"),
-		("Smartphone case", 18, "digital", "📱", "2026-09-16"),
-		("Hydrating skincare set", 29, "other", "🧴", "2026-09-14"),
-		("Minimalist shoulder bag", 45, "other", "👜", "2026-09-12"),
-		("Classic digital watch", 64, "digital", "⌚", "2026-09-10"),
-		("College calculus textbook", 32, "textbooks", "📖", "2026-09-08"),
-		("English writing handbook", 24, "textbooks", "📘", "2026-09-06"),
-		("Compact dorm coffee maker", 55, "dorm-appliances", "☕", "2026-09-04"),
-		("Portable desk fan", 22, "dorm-appliances", "🪭", "2026-09-02"),
-		("Bicycle helmet", 28, "transportation", "🚲", "2026-08-30"),
-		("Transit card holder", 12, "transportation", "🚌", "2026-08-28"),
-		("Indoor basketball", 26, "sports", "🏀", "2026-08-26"),
-		("Weekend hiking backpack", 58, "sports", "🎒", "2026-08-24"),
-		("Scented study room candle", 16, "other", "🕯️", "2026-08-22"),
-		("Wireless study headphones", 72, "digital", "🎧", "2026-08-20"),
-	]
-	for name, price, category, image, product_date in products:
-		timestamp = datetime.fromisoformat(f"{product_date}T00:00:00+00:00").isoformat()
-		connection.execute(
-			"""
-			INSERT INTO products
-				(seller_id, name, price, quantity, description, category, image, created_at, updated_at)
-			VALUES (?, ?, ?, ?, '', ?, ?, ?, ?)
-			""",
-			(user_id, name, price, 10, category, image, timestamp, timestamp),
-		)
-
-
 def session_token_hash(token: str) -> str:
 	return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -444,8 +394,6 @@ def sign_in_with_google(body: GoogleCredential, response: Response) -> dict[str,
 			"SELECT id, email, name, picture FROM users WHERE google_sub = ?",
 			(google_sub,),
 		).fetchone()
-		seed_default_products(connection, user["id"], user["email"])
-
 		session_token = secrets.token_urlsafe(32)
 		connection.execute(
 			"DELETE FROM sessions WHERE expires_at <= ?",
@@ -477,9 +425,6 @@ def current_user(
 	webui_session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> dict[str, object]:
 	user = get_session_user(webui_session)
-	if user:
-		with database_connection() as connection:
-			seed_default_products(connection, user["id"], str(user["email"]))
 	return {"authenticated": user is not None, "user": user}
 
 
@@ -508,7 +453,6 @@ def list_my_products(
 	response.headers["Cache-Control"] = "no-store"
 	user = require_session_user(webui_session)
 	with database_connection() as connection:
-		seed_default_products(connection, user["id"], str(user["email"]))
 		rows = connection.execute(
 			"""
 			SELECT id, name, price, quantity, description, category, image,

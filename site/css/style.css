@@ -489,6 +489,13 @@ img {
     font-size: 16px;
 }
 
+.search-suggestion-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}
+
 .search-suggestion-details {
     display: grid;
     min-width: 0;
@@ -1051,7 +1058,8 @@ img {
 }
 
 .seller-add-button:focus-visible,
-.seller-editor button:focus-visible {
+.seller-editor button:focus-visible,
+.seller-delete-dialog button:focus-visible {
     outline: 3px solid var(--accent);
     outline-offset: 3px;
 }
@@ -1186,6 +1194,59 @@ img {
 .seller-editor-actions .seller-save-button {
     border-color: var(--primary);
     background: var(--primary);
+    color: var(--white);
+}
+
+.seller-delete-dialog {
+    width: min(420px, calc(100% - 32px));
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.24);
+}
+
+.seller-delete-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.48);
+}
+
+.seller-delete-dialog-form {
+    display: grid;
+    gap: 16px;
+    padding: 22px;
+}
+
+.seller-delete-dialog-form h2,
+.seller-delete-dialog-form p {
+    margin: 0;
+}
+
+.seller-delete-dialog-form p {
+    color: var(--subtext);
+    line-height: 1.6;
+}
+
+.seller-delete-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.seller-delete-dialog-actions button {
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.seller-delete-dialog-actions .seller-delete-confirm-button {
+    border-color: #b42318;
+    background: #b42318;
     color: var(--white);
 }
 

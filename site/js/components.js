@@ -174,6 +174,56 @@ const hideSearchSuggestions = () => {
   searchInput.setAttribute('aria-expanded', 'false');
 };
 
+const createSearchSuggestionIconContainer = () => {
+  const iconContainer = document.createElement('span');
+  iconContainer.className = 'search-suggestion-icon';
+  iconContainer.setAttribute('aria-hidden', 'true');
+  return iconContainer;
+};
+
+const createRecentSearchSuggestion = (term) => {
+  const link = document.createElement('a');
+  link.className = 'search-suggestion';
+  link.href = `index.html?page=search&q=${encodeURIComponent(term)}`;
+  link.setAttribute('role', 'option');
+  const iconContainer = createSearchSuggestionIconContainer();
+  iconContainer.textContent = '↺';
+  const label = document.createElement('span');
+  label.textContent = term;
+  link.append(iconContainer, label);
+  return link;
+};
+
+const createProductSearchSuggestion = (product) => {
+  const link = document.createElement('a');
+  link.className = 'search-suggestion';
+  link.href = `index.html?page=product&id=${product.id}`;
+  link.setAttribute('role', 'option');
+  const iconContainer = createSearchSuggestionIconContainer();
+  const thumbnail = product.images?.[0];
+  const isImageUrl = typeof thumbnail === 'string'
+    && (thumbnail.startsWith('./') || thumbnail.startsWith('/')
+      || thumbnail.startsWith('data:image/') || thumbnail.startsWith('http://')
+      || thumbnail.startsWith('https://'));
+  if (isImageUrl) {
+    const image = document.createElement('img');
+    image.src = thumbnail;
+    image.alt = '';
+    iconContainer.append(image);
+  } else {
+    iconContainer.textContent = thumbnail || '📦';
+  }
+  const details = document.createElement('span');
+  details.className = 'search-suggestion-details';
+  const name = document.createElement('strong');
+  name.textContent = product.name;
+  const meta = document.createElement('small');
+  meta.textContent = `${window.PRODUCT_CATEGORIES[product.category].name} · $${product.price}`;
+  details.append(name, meta);
+  link.append(iconContainer, details);
+  return link;
+};
+
 const renderSearchSuggestions = () => {
   const query = searchInput.value.trim();
   recentSearches.replaceChildren();
@@ -190,25 +240,13 @@ const renderSearchSuggestions = () => {
     heading.textContent = '最近搜尋';
     recentSearches.append(heading);
     searches.forEach((term) => {
-      const link = document.createElement('a');
-      link.className = 'search-suggestion';
-      link.href = `index.html?page=search&q=${encodeURIComponent(term)}`;
-      link.setAttribute('role', 'option');
-      const icon = document.createElement('span');
-      icon.className = 'search-suggestion-icon';
-      icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = '↺';
-      const label = document.createElement('span');
-      label.textContent = term;
-      link.append(icon, label);
-      recentSearches.append(link);
+      recentSearches.append(createRecentSearchSuggestion(term));
     });
   } else {
     const keyword = query.toLocaleLowerCase();
-    const matches = window.PRODUCTS.filter((product) => {
-      const category = window.PRODUCT_CATEGORIES[product.category].name;
-      return `${product.name} ${category} ${product.description || ''}`.toLocaleLowerCase().includes(keyword);
-    }).slice(0, 7);
+    const matches = window.PRODUCTS.filter((product) =>
+      window.matchesProductSearch(product, keyword)
+    ).slice(0, 7);
 
     if (!matches.length) {
       const empty = document.createElement('span');
@@ -218,23 +256,7 @@ const renderSearchSuggestions = () => {
     }
 
     matches.forEach((product) => {
-      const link = document.createElement('a');
-      link.className = 'search-suggestion';
-      link.href = `index.html?page=product&id=${product.id}`;
-      link.setAttribute('role', 'option');
-      const icon = document.createElement('span');
-      icon.className = 'search-suggestion-icon';
-      icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = product.images[0];
-      const details = document.createElement('span');
-      details.className = 'search-suggestion-details';
-      const name = document.createElement('strong');
-      name.textContent = product.name;
-      const meta = document.createElement('small');
-      meta.textContent = `${window.PRODUCT_CATEGORIES[product.category].name} · $${product.price}`;
-      details.append(name, meta);
-      link.append(icon, details);
-      recentSearches.append(link);
+      recentSearches.append(createProductSearchSuggestion(product));
     });
   }
 
@@ -329,6 +351,10 @@ const cartSnackbarMessage = document.createElement('span');
 cartSnackbar.append(cartSnackbarIcon, cartSnackbarMessage);
 document.body.append(cartSnackbar);
 
+const getProductStock = (product) => Number.isSafeInteger(product.quantity) && product.quantity > 0
+  ? product.quantity
+  : 1;
+
 const readCart = () => {
   try {
     const savedCart = JSON.parse(localStorage.getItem(getCartStorageKey()) || '[]');
@@ -337,12 +363,76 @@ const readCart = () => {
       if (!Number.isInteger(item.productId) || !Number.isInteger(item.quantity) || item.quantity <= 0) return [];
       const product = window.PRODUCTS.find((entry) => entry.id === item.productId);
       if (!product) return [];
-      const stock = Number.isSafeInteger(product.quantity) && product.quantity > 0 ? product.quantity : 1;
+      const stock = getProductStock(product);
       return [{ productId: item.productId, quantity: Math.min(item.quantity, stock) }];
     });
   } catch {
     return [];
   }
+};
+
+const createCartQuantityControls = (product, quantity) => {
+  const quantityControls = document.createElement('div');
+  quantityControls.className = 'cart-quantity';
+  [
+    { delta: -1, label: '−', action: '減少' },
+    { delta: 1, label: '+', action: '增加' }
+  ].forEach(({ delta, label, action }) => {
+    const button = document.createElement('button');
+    button.className = 'cart-quantity-button';
+    button.type = 'button';
+    button.dataset.productId = String(product.id);
+    button.dataset.cartDelta = String(delta);
+    button.setAttribute('aria-label', `${action}${product.name}數量`);
+    if (delta > 0 && quantity >= getProductStock(product)) {
+      button.disabled = true;
+    }
+    button.textContent = label;
+    quantityControls.append(button);
+  });
+  const quantityLabel = document.createElement('span');
+  quantityLabel.className = 'cart-quantity-value';
+  quantityLabel.textContent = String(quantity);
+  quantityControls.insertBefore(quantityLabel, quantityControls.lastChild);
+  return quantityControls;
+};
+
+const createCartItemRow = (item, product) => {
+  const row = document.createElement('div');
+  row.className = 'cart-item';
+  const link = document.createElement('a');
+  link.className = 'cart-item-link';
+  link.href = `index.html?page=product&id=${product.id}`;
+  link.setAttribute('aria-label', `查看商品：${product.name}`);
+  const image = document.createElement('span');
+  image.className = 'cart-item-image';
+  if (product.images[0].startsWith('./api/products/') || product.images[0].startsWith('/api/products/')) {
+    const productImage = document.createElement('img');
+    productImage.src = product.images[0];
+    productImage.alt = '';
+    image.append(productImage);
+  } else {
+    image.textContent = product.images[0];
+  }
+  const details = document.createElement('div');
+  details.className = 'cart-item-details';
+  const name = document.createElement('span');
+  name.className = 'cart-item-name';
+  name.textContent = product.name;
+  const price = document.createElement('small');
+  price.textContent = `$${product.price} / 件`;
+  details.append(name, price);
+  link.append(image, details);
+
+  const actions = document.createElement('div');
+  actions.className = 'cart-item-actions';
+  actions.append(createCartQuantityControls(product, item.quantity));
+  const subtotal = document.createElement('strong');
+  subtotal.className = 'cart-item-subtotal';
+  subtotal.textContent = `$${product.price * item.quantity}`;
+  actions.append(subtotal);
+  row.append(link, actions);
+  return row;
 };
 
 const renderCart = () => {
@@ -358,62 +448,7 @@ const renderCart = () => {
 
   cart.forEach((item) => {
     const product = window.PRODUCTS.find((entry) => entry.id === item.productId);
-    const row = document.createElement('div');
-    row.className = 'cart-item';
-    const link = document.createElement('a');
-    link.className = 'cart-item-link';
-    link.href = `index.html?page=product&id=${product.id}`;
-    link.setAttribute('aria-label', `查看商品：${product.name}`);
-    const image = document.createElement('span');
-    image.className = 'cart-item-image';
-    if (product.images[0].startsWith('./api/products/') || product.images[0].startsWith('/api/products/')) {
-      const productImage = document.createElement('img');
-      productImage.src = product.images[0];
-      productImage.alt = '';
-      image.append(productImage);
-    } else {
-      image.textContent = product.images[0];
-    }
-    const details = document.createElement('div');
-    details.className = 'cart-item-details';
-    const name = document.createElement('span');
-    name.className = 'cart-item-name';
-    name.textContent = product.name;
-    const price = document.createElement('small');
-    price.textContent = `$${product.price} / 件`;
-    details.append(name, price);
-    link.append(image, details);
-
-    const actions = document.createElement('div');
-    actions.className = 'cart-item-actions';
-    const quantityControls = document.createElement('div');
-    quantityControls.className = 'cart-quantity';
-    [
-      { delta: -1, label: '−', action: '減少' },
-      { delta: 1, label: '+', action: '增加' }
-    ].forEach(({ delta, label, action }) => {
-      const button = document.createElement('button');
-      button.className = 'cart-quantity-button';
-      button.type = 'button';
-      button.dataset.productId = String(product.id);
-      button.dataset.cartDelta = String(delta);
-      button.setAttribute('aria-label', `${action}${product.name}數量`);
-      if (delta > 0 && item.quantity >= (Number.isSafeInteger(product.quantity) ? product.quantity : 1)) {
-        button.disabled = true;
-      }
-      button.textContent = label;
-      quantityControls.append(button);
-    });
-    const quantityLabel = document.createElement('span');
-    quantityLabel.className = 'cart-quantity-value';
-    quantityLabel.textContent = String(item.quantity);
-    quantityControls.insertBefore(quantityLabel, quantityControls.lastChild);
-    const subtotal = document.createElement('strong');
-    subtotal.className = 'cart-item-subtotal';
-    subtotal.textContent = `$${product.price * item.quantity}`;
-    actions.append(quantityControls, subtotal);
-    row.append(link, actions);
-    cartItems.append(row);
+    cartItems.append(createCartItemRow(item, product));
   });
 
   cartTotal.hidden = quantity === 0;
@@ -450,7 +485,7 @@ const changeCartQuantity = (productId, delta) => {
   if (!existingItem && delta < 0) return;
 
   const nextQuantity = (existingItem?.quantity || 0) + delta;
-  const stock = Number.isSafeInteger(product.quantity) && product.quantity > 0 ? product.quantity : 1;
+  const stock = getProductStock(product);
   if (delta > 0 && nextQuantity > stock) {
     showCartSnackbar(`此商品最多只能加入 ${stock} 件`, 'error');
     return;

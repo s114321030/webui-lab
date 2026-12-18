@@ -126,6 +126,27 @@ const markSignInUnavailable = (message) => {
   });
 };
 
+const renderGoogleSignInButtons = () => {
+  signInContainers.forEach((container) => {
+    const buttonSurface = document.createElement('span');
+    buttonSurface.className = 'google-login-button';
+    buttonSurface.textContent = '使用 Google 登入';
+
+    const googleButton = document.createElement('span');
+    googleButton.className = 'google-login-provider';
+    container.replaceChildren(buttonSurface, googleButton);
+
+    window.google.accounts.id.renderButton(googleButton, {
+      theme: 'outline',
+      size: 'medium',
+      text: 'continue_with',
+      shape: 'rectangular',
+      width: 190,
+      locale: 'zh_TW'
+    });
+  });
+};
+
 const initializeGoogleSignIn = async () => {
   if (!signInContainers.length) return;
 
@@ -153,24 +174,7 @@ const initializeGoogleSignIn = async () => {
       client_id: googleClientId,
       callback: handleGoogleCredential
     });
-    signInContainers.forEach((container) => {
-      const buttonSurface = document.createElement('span');
-      buttonSurface.className = 'google-login-button';
-      buttonSurface.textContent = '使用 Google 登入';
-
-      const googleButton = document.createElement('span');
-      googleButton.className = 'google-login-provider';
-      container.replaceChildren(buttonSurface, googleButton);
-
-      window.google.accounts.id.renderButton(googleButton, {
-        theme: 'outline',
-        size: 'medium',
-        text: 'continue_with',
-        shape: 'rectangular',
-        width: 190,
-        locale: 'zh_TW'
-      });
-    });
+    renderGoogleSignInButtons();
   } catch (error) {
     markSignInUnavailable('Google 登入目前無法使用');
     announceAuthMessage(error.message || '無法連線至登入服務。');

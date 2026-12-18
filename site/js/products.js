@@ -24,3 +24,8 @@ window.PRODUCTS = [
   { id: 14, category: 'other', images: ['🕯️', '🌿'], name: 'Scented study room candle', price: 16, date: '2026-08-22' },
   { id: 15, category: 'digital', images: ['🎧', '🎵'], name: 'Wireless study headphones', price: 72, date: '2026-08-20' }
 ];
+
+window.matchesProductSearch = (product, keyword) => {
+  const category = window.PRODUCT_CATEGORIES[product.category].name;
+  return `${product.name} ${category} ${product.description || ''}`.toLocaleLowerCase().includes(keyword);
+};

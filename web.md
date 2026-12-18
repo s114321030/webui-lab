@@ -3428,13 +3428,13 @@ UI
 ```
 
 至少確認：  
-[ ] Public Access正常：可假設帳號demo 80%功能 (你的AI人設)  
-[ ] 新增正常  
-[ ] 查詢正常  
-[ ] 修改正常  
-[ ] 刪除正常  
-[ ] Login / Permission 正常  
-[ ] 錯誤時有提示
+ [x] Public Access正常：可假設帳號demo 80%功能 (你的AI人設)  
+[x] 新增正常  
+[x] 查詢正常  
+[x] 修改正常  
+[X] 刪除正常  
+[X] Login / Permission 正常  
+[X] 錯誤時有提示
 
 ## 4. API Key / Secrets
 

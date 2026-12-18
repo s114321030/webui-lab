@@ -57,7 +57,7 @@ const productCard = (product) => `
     </div>
   </a>`;
 
-const sortProducts = (products, sort) => {
+const sortProductsInPlace = (products, sort) => {
   products.sort((first, second) => {
     if (sort === 'oldest') return first.date.localeCompare(second.date);
     if (sort === 'cheap') return first.price - second.price;
@@ -179,7 +179,7 @@ const renderCategory = (params) => {
   const categoryProducts = window.PRODUCTS.filter((product) => product.category === categoryId);
   const maxPrice = Math.max(...categoryProducts.map((product) => product.price), 1);
   const priceMax = selectedMaxPrice(params, maxPrice);
-  const visibleProducts = sortProducts(
+  const visibleProducts = sortProductsInPlace(
     categoryProducts.filter((product) => product.price <= priceMax),
     params.get('sort') || 'newest'
   );
@@ -209,13 +209,12 @@ const renderCategory = (params) => {
 const renderSearch = (params) => {
   const query = params.get('q')?.trim() || '';
   const keyword = query.toLocaleLowerCase();
-  const matchingProducts = window.PRODUCTS.filter((product) => {
-    const category = window.PRODUCT_CATEGORIES[product.category].name;
-    return `${product.name} ${category} ${product.description || ''}`.toLocaleLowerCase().includes(keyword);
-  });
+  const matchingProducts = window.PRODUCTS.filter((product) =>
+    window.matchesProductSearch(product, keyword)
+  );
   const maxPrice = Math.max(...matchingProducts.map((product) => product.price), 1);
   const priceMax = selectedMaxPrice(params, maxPrice);
-  const results = sortProducts(
+  const results = sortProductsInPlace(
     matchingProducts.filter((product) => product.price <= priceMax),
     params.get('sort') || 'newest'
   );
@@ -471,6 +470,41 @@ const createSellerProductImage = (image, className) => {
   return container;
 };
 
+const createSellerProductRow = (product) => {
+  const row = document.createElement('article');
+  row.className = 'seller-product-row';
+  row.append(createSellerProductImage(
+    product.thumbnailImage || product.image,
+    'seller-product-thumbnail'
+  ));
+
+  const details = document.createElement('div');
+  details.className = 'seller-product-details';
+  const name = document.createElement('h2');
+  name.textContent = product.name;
+  const meta = document.createElement('p');
+  meta.textContent = `${window.PRODUCT_CATEGORIES[product.category].name} · $${product.price} · 數量 ${product.quantity ?? 1}`;
+  const updated = document.createElement('small');
+  updated.textContent = `最後更新：${formatUpdatedAt(product.updatedAt)}`;
+  details.append(name, meta, updated);
+
+  const actions = document.createElement('div');
+  actions.className = 'seller-product-actions';
+  const editButton = document.createElement('button');
+  editButton.className = 'seller-edit-button';
+  editButton.type = 'button';
+  editButton.dataset.productId = String(product.id);
+  editButton.textContent = '編輯';
+  const deleteButton = document.createElement('button');
+  deleteButton.className = 'seller-delete-button';
+  deleteButton.type = 'button';
+  deleteButton.dataset.productId = String(product.id);
+  deleteButton.textContent = '刪除';
+  actions.append(editButton, deleteButton);
+  row.append(details, actions);
+  return row;
+};
+
 const renderSeller = () => {
   app.className = 'seller-page';
   app.innerHTML = `
@@ -532,6 +566,16 @@ const renderSeller = () => {
           <button class="seller-save-button" type="submit">確認上架</button>
         </div>
       </form>
+    </dialog>
+    <dialog class="seller-delete-dialog" aria-labelledby="seller-delete-dialog-title">
+      <form class="seller-delete-dialog-form" method="dialog">
+        <h2 id="seller-delete-dialog-title">確定要刪除商品？</h2>
+        <p>確定要刪除「<strong id="seller-delete-product-name"></strong>」嗎？此操作無法復原。</p>
+        <div class="seller-delete-dialog-actions">
+          <button class="seller-delete-cancel-button" value="cancel" type="submit">取消</button>
+          <button class="seller-delete-confirm-button" value="confirm" type="submit">刪除商品</button>
+        </div>
+      </form>
     </dialog>`;
   document.title = '商品管理 | R手交易平台';
 
@@ -543,6 +587,9 @@ const renderSeller = () => {
   const title = document.querySelector('#seller-editor-title');
   const preview = document.querySelector('#seller-editor-images');
   const updatedAt = document.querySelector('#seller-updated-at');
+  const deleteDialog = document.querySelector('.seller-delete-dialog');
+  const deleteProductName = document.querySelector('#seller-delete-product-name');
+  const deleteCancelButton = document.querySelector('.seller-delete-cancel-button');
   const formError = document.querySelector('#seller-form-error');
   const imageInput = form.elements.image;
   const categorySelect = form.elements.category;
@@ -550,6 +597,12 @@ const renderSeller = () => {
   let editingProductId = null;
   let selectedImages = null;
   let isProcessingImages = false;
+
+  const getExistingProductImages = (product) => product?.productImages?.map((item) =>
+    item.originalImage || item.thumbnailImage
+  ).filter(Boolean) || (product && isProductImageUrl(product.originalImage)
+    ? [product.originalImage]
+    : []);
 
   Object.entries(window.PRODUCT_CATEGORIES).forEach(([id, category]) => {
     const option = document.createElement('option');
@@ -587,40 +640,7 @@ const renderSeller = () => {
       return;
     }
 
-    sellerProducts.forEach((product) => {
-      const row = document.createElement('article');
-      row.className = 'seller-product-row';
-      row.append(createSellerProductImage(
-        product.thumbnailImage || product.image,
-        'seller-product-thumbnail'
-      ));
-
-      const details = document.createElement('div');
-      details.className = 'seller-product-details';
-      const name = document.createElement('h2');
-      name.textContent = product.name;
-      const meta = document.createElement('p');
-      meta.textContent = `${window.PRODUCT_CATEGORIES[product.category].name} · $${product.price} · 數量 ${product.quantity ?? 1}`;
-      const updated = document.createElement('small');
-      updated.textContent = `最後更新：${formatUpdatedAt(product.updatedAt)}`;
-      details.append(name, meta, updated);
-
-      const actions = document.createElement('div');
-      actions.className = 'seller-product-actions';
-      const editButton = document.createElement('button');
-      editButton.className = 'seller-edit-button';
-      editButton.type = 'button';
-      editButton.dataset.productId = String(product.id);
-      editButton.textContent = '編輯';
-      const deleteButton = document.createElement('button');
-      deleteButton.className = 'seller-delete-button';
-      deleteButton.type = 'button';
-      deleteButton.dataset.productId = String(product.id);
-      deleteButton.textContent = '刪除';
-      actions.append(editButton, deleteButton);
-      row.append(details, actions);
-      list.append(row);
-    });
+    sellerProducts.forEach((product) => list.append(createSellerProductRow(product)));
   };
 
   const loadProducts = async () => {
@@ -650,8 +670,7 @@ const renderSeller = () => {
     form.elements.price.value = product ? String(product.price) : '';
     form.elements.quantity.value = product ? String(product.quantity) : '';
     form.elements.description.value = product ? product.description : '';
-    const existingImages = product?.productImages?.map((item) => item.originalImage || item.thumbnailImage)
-      .filter(Boolean) || (product && isProductImageUrl(product.originalImage) ? [product.originalImage] : []);
+    const existingImages = getExistingProductImages(product);
     updatePreview(existingImages);
     updatedAt.textContent = product
       ? `目前最後更新：${formatUpdatedAt(product.updatedAt)}（儲存後自動更新）`
@@ -662,11 +681,19 @@ const renderSeller = () => {
   };
 
   const closeEditor = () => editor.close();
+  const confirmDelete = (productName) => new Promise((resolve) => {
+    deleteProductName.textContent = productName;
+    deleteDialog.returnValue = '';
+    deleteDialog.addEventListener('close', () => {
+      resolve(deleteDialog.returnValue === 'confirm');
+    }, { once: true });
+    deleteDialog.showModal();
+    deleteCancelButton.focus();
+  });
   const refreshPreview = () => {
     if (selectedImages === null) {
       const product = sellerProducts.find((item) => item.id === editingProductId);
-      const images = product?.productImages?.map((item) => item.originalImage || item.thumbnailImage)
-        .filter(Boolean) || (product && isProductImageUrl(product.originalImage) ? [product.originalImage] : []);
+      const images = getExistingProductImages(product);
       updatePreview(images);
     }
   };
@@ -750,7 +777,7 @@ const renderSeller = () => {
     }
     if (deleteButton) {
       const product = sellerProducts.find((item) => String(item.id) === deleteButton.dataset.productId);
-      if (!product || !window.confirm(`確定要刪除「${product.name}」嗎？`)) return;
+      if (!product || !(await confirmDelete(product.name))) return;
       deleteButton.disabled = true;
       try {
         await requestSellerApi(`/${encodeURIComponent(deleteButton.dataset.productId)}`, {
